@@ -3,67 +3,44 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Flashcards của Giang</title>
+    <title>Flashcards Excel của Giang</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        .flip-card { perspective: 1000px; width: 100%; max-width: 350px; height: 250px; }
-        .flip-card-inner { position: relative; width: 100%; height: 100%; text-align: center; transition: transform 0.6s; transform-style: preserve-3d; cursor: pointer; }
-        .flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
-        .front, .back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); border: 2px solid #e2e8f0; }
-        .front { background-color: white; }
-        .back { background-color: #1e40af; color: white; transform: rotateY(180deg); }
-    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
-<body class="bg-slate-50 min-h-screen flex flex-col items-center py-10 px-4">
-    <h1 class="text-2xl font-bold text-slate-800 mb-6">HSK Flashcards của Giang</h1>
-
-    <div id="card-container" class="flip-card mb-8" onclick="this.classList.toggle('flipped')">
-        <div class="flip-card-inner">
-            <div class="front p-6">
-                <div id="hanzi" class="text-6xl font-bold mb-4 text-slate-800">...</div>
-                <div class="text-slate-400 text-sm italic">Chạm để lật</div>
-            </div>
-            <div class="back p-6 text-center">
-                <div id="pinyin" class="text-2xl italic mb-2 text-blue-200">...</div>
-                <div id="meaning" class="text-xl font-medium">...</div>
-            </div>
-        </div>
+<body class="bg-amber-50 min-h-screen flex flex-col items-center py-10 px-4 font-sans">
+    <h1 class="text-3xl font-bold text-amber-900 mb-8">Flash Card</h1>
+    <label class="bg-amber-100 border border-amber-600 text-amber-900 px-4 py-2 rounded-lg cursor-pointer hover:bg-amber-200 mb-6">
+        Chọn file Excel (.xlsx)
+        <input type="file" id="upload" accept=".xlsx" class="hidden">
+    </label>
+    <div id="card" class="bg-purple-500 w-full max-w-sm h-80 rounded-3xl shadow-2xl flex flex-col items-center justify-center p-8 cursor-pointer text-white" onclick="flip()">
+        <div id="display-text" class="text-5xl font-bold text-center">?</div>
+        <div id="hint" class="mt-10 text-white/70 italic text-sm">Chưa có dữ liệu</div>
     </div>
-
-    <div class="flex gap-6 mb-8">
-        <button onclick="prevCard(event)" class="bg-white border border-slate-300 px-6 py-2 rounded-full active:bg-slate-100">Trước</button>
-        <button onclick="nextCard(event)" class="bg-blue-700 text-white px-6 py-2 rounded-full active:bg-blue-800 shadow-md">Tiếp theo</button>
-    </div>
-
-    <div class="text-slate-400 text-sm">Thẻ <span id="current-index">1</span> / <span id="total-cards">0</span></div>
-
+    <button onclick="next()" class="mt-8 bg-teal-400 hover:bg-teal-500 text-teal-900 font-bold py-3 px-12 rounded-2xl shadow-lg text-xl">Next</button>
     <script>
-        const vocabulary = [
-            { han: "求职", pin: "qiúzhí", mean: "Tìm việc" },
-            { han: "目标", pin: "mùbiāo", mean: "Mục tiêu" },
-            { han: "岗位", pin: "gǎngwèi", mean: "Vị trí công việc" },
-            { han: "背景", pin: "bèijǐng", mean: "Nền tảng / Bối cảnh" },
-            { han: "经历", pin: "jīnglì", mean: "Kinh nghiệm / Trải nghiệm" },
-            { han: "专业", pin: "zhuānyè", mean: "Chuyên ngành" },
-            { han: "优秀", pin: "yōuxiù", mean: "Giỏi / Xuất sắc" },
-            { han: "行政", pin: "xíngzhèng", mean: "Hành chính" },
-            { han: "沟通", pin: "gōutōng", mean: "Giao tiếp" },
-            { han: "协调", pin: "xiétiáo", mean: "Điều phối / Phối hợp" }
-        ];
-
-        let currentIndex = 0;
-        function updateCard() {
-            const card = vocabulary[currentIndex];
-            document.getElementById('hanzi').innerText = card.han;
-            document.getElementById('pinyin').innerText = card.pin;
-            document.getElementById('meaning').innerText = card.mean;
-            document.getElementById('current-index').innerText = currentIndex + 1;
-            document.getElementById('total-cards').innerText = vocabulary.length;
-            document.getElementById('card-container').classList.remove('flipped');
+        let words = []; let i = 0; let isFront = true;
+        document.getElementById('upload').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const data = new Uint8Array(event.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+                const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                const json = XLSX.utils.sheet_to_json(sheet, {header: 1});
+                words = json.slice(1).map(row => ({ h: row[0], p: row[1], m: row[2] })).filter(item => item.h);
+                i = 0; if(words.length > 0) { showFront(); document.getElementById('hint').innerText = "Chạm để lật"; }
+            };
+            reader.readAsArrayBuffer(file);
+        });
+        function showFront() { document.getElementById('display-text').innerText = words[i].h; isFront = true; }
+        function flip() {
+            if (words.length === 0) return;
+            if (isFront) { document.getElementById('display-text').innerHTML = `<div class="text-2xl">${words[i].p}</div><div class="text-3xl mt-4">${words[i].m}</div>`; }
+            else { showFront(); }
+            isFront = !isFront;
         }
-        function nextCard(e) { e.stopPropagation(); currentIndex = (currentIndex + 1) % vocabulary.length; updateCard(); }
-        function prevCard(e) { e.stopPropagation(); currentIndex = (currentIndex - 1 + vocabulary.length) % vocabulary.length; updateCard(); }
-        updateCard();
+        function next() { if (words.length === 0) return; i = (i + 1) % words.length; showFront(); }
     </script>
 </body>
 </html>
