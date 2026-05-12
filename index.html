@@ -9,30 +9,34 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
 <body class="bg-amber-50 min-h-screen flex flex-col items-center py-10 px-4 font-sans">
-    <h1 class="text-3xl font-bold text-amber-900 mb-6 uppercase">Flash Card</h1>
+    <h1 class="text-3xl font-bold text-amber-900 mb-6 uppercase tracking-tight">Flash Card</h1>
     
-    <label class="bg-amber-100 border border-amber-600 text-amber-900 px-6 py-3 rounded-xl cursor-pointer hover:bg-amber-200 mb-4 shadow-sm">
-        <i class="fas fa-file-excel mr-2"></i> Chọn file Excel (.xlsx)
+    <label class="bg-white border-2 border-amber-500 text-amber-700 px-6 py-3 rounded-2xl cursor-pointer hover:bg-amber-100 mb-4 shadow-md transition-all">
+        <i class="fas fa-file-excel mr-2 text-green-600"></i> Chọn file Excel (.xlsx)
         <input type="file" id="upload" accept=".xlsx" class="hidden">
     </label>
 
-    <!-- Bộ đếm số từ nằm ở đây -->
-    <div id="counter" class="mb-4 text-amber-800 font-bold text-lg">Chưa có dữ liệu</div>
+    <!-- Bộ đếm: Đã thêm style để nổi bật hơn -->
+    <div id="counter" class="mb-4 text-amber-900 font-extrabold text-xl bg-amber-200/50 px-4 py-1 rounded-full">Đang chờ file...</div>
 
     <div id="card" class="relative bg-purple-500 w-full max-w-sm h-80 rounded-[2.5rem] shadow-2xl flex flex-col items-center justify-center p-8 cursor-pointer text-white transition-all active:scale-95" onclick="flip()">
-        <!-- Nút loa ở góc thẻ -->
-        <button id="speak-btn" onclick="speak(event)" class="absolute top-6 right-6 bg-white/20 hover:bg-white/40 p-3 rounded-full hidden">
-            <i class="fas fa-volume-up text-xl"></i>
+        <!-- Nút loa: Luôn hiển thị vị trí nhưng chỉ hiện icon khi có dữ liệu -->
+        <button id="speak-btn" onclick="speak(event)" class="absolute top-6 right-6 bg-white/20 hover:bg-white/40 p-4 rounded-full hidden transition-all shadow-inner">
+            <i class="fas fa-volume-up text-2xl"></i>
         </button>
         
-        <div id="display-text" class="text-6xl font-bold text-center">?</div>
-        <div id="hint" class="mt-10 text-white/70 italic text-sm text-center">Tải file để bắt đầu học</div>
+        <div id="display-text" class="text-6xl font-bold text-center leading-tight">?</div>
+        <div id="hint" class="absolute bottom-10 text-white/70 italic text-sm text-center w-full">Tải file để bắt đầu học</div>
     </div>
 
-    <button onclick="next()" class="mt-8 bg-teal-400 hover:bg-teal-500 text-teal-900 font-bold py-4 px-16 rounded-2xl shadow-lg text-2xl active:translate-y-1">Next</button>
+    <div class="flex gap-4 w-full max-w-sm">
+        <button onclick="prev()" class="mt-8 flex-1 bg-white border-2 border-teal-400 text-teal-700 font-bold py-4 rounded-2xl shadow-lg text-xl active:scale-95">Back</button>
+        <button onclick="next()" class="mt-8 flex-2 bg-teal-400 hover:bg-teal-500 text-teal-900 font-bold py-4 px-10 rounded-2xl shadow-lg text-2xl active:scale-95">Next</button>
+    </div>
 
     <script>
         let words = []; let i = 0; let isFront = true;
+        
         document.getElementById('upload').addEventListener('change', function(e) {
             const file = e.target.files[0];
             const reader = new FileReader();
@@ -41,33 +45,51 @@
                 const workbook = XLSX.read(data, {type: 'array'});
                 const sheet = workbook.Sheets[workbook.SheetNames[0]];
                 const json = XLSX.utils.sheet_to_json(sheet, {header: 1});
-                words = json.slice(1).map(row => ({ h: row[0], p: row[1], m: row[2] })).filter(item => item.h);
-                i = 0; if(words.length > 0) { updateUI(); document.getElementById('speak-btn').classList.remove('hidden'); }
+                
+                // Lọc dữ liệu: Cột A (Hán), B (Pinyin), C (Nghĩa)
+                words = json.slice(1).map(row => ({ 
+                    h: row[0] ? row[0].toString() : "", 
+                    p: row[1] ? row[1].toString() : "", 
+                    m: row[2] ? row[2].toString() : "" 
+                })).filter(item => item.h !== "");
+
+                i = 0; 
+                if(words.length > 0) { 
+                    updateUI(); 
+                    document.getElementById('speak-btn').classList.remove('hidden'); 
+                }
             };
             reader.readAsArrayBuffer(file);
         });
+
         function updateUI() {
-            document.getElementById('display-text').innerText = words[i].h;
+            const display = document.getElementById('display-text');
+            display.innerHTML = words[i].h; // Dùng innerHTML để làm sạch thẻ cũ
             document.getElementById('counter').innerText = `Thẻ số: ${i + 1} / ${words.length}`;
             document.getElementById('hint').innerText = "Chạm để lật thẻ";
             isFront = true;
         }
+
         function flip() {
             if (words.length === 0) return;
             const display = document.getElementById('display-text');
             if (isFront) {
-                display.innerHTML = `<div class="text-2xl opacity-80">${words[i].p}</div><div class="text-4xl mt-4 font-semibold">${words[i].m}</div>`;
+                display.innerHTML = `<div class="text-2xl opacity-80 mb-2">${words[i].p}</div><div class="text-4xl font-semibold">${words[i].m}</div>`;
             } else {
-                display.innerText = words[i].h;
+                display.innerHTML = words[i].h;
             }
             isFront = !isFront;
         }
+
         function next() { if (words.length === 0) return; i = (i + 1) % words.length; updateUI(); }
+        function prev() { if (words.length === 0) return; i = (i - 1 + words.length) % words.length; updateUI(); }
+
         function speak(event) {
             event.stopPropagation();
             if (words.length === 0) return;
             const msg = new SpeechSynthesisUtterance(words[i].h);
             msg.lang = 'zh-CN';
+            msg.rate = 0.8; // Đọc chậm một chút để dễ nghe
             window.speechSynthesis.speak(msg);
         }
     </script>
